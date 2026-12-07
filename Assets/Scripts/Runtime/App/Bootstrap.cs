@@ -95,6 +95,11 @@ namespace GoF2Remake
             // URP resolves the framework's upscaler once per pipeline instance (UpscalerFramework): again for each new one.
             RenderPipelineManager.activeRenderPipelineCreated -= ApplyUpscaling;
             RenderPipelineManager.activeRenderPipelineCreated += ApplyUpscaling;
+            if (!Application.isEditor)
+            {
+                RenderPipelineManager.beginContextRendering -= SyncHdrOutput;
+                RenderPipelineManager.beginContextRendering += SyncHdrOutput;
+            }
             // The upscaler contexts URP drops are destroyed for real (UpscalerFramework.FlushContexts: a VRAM leak otherwise).
             RenderPipelineManager.endCameraRendering -= UpscalerFramework.FlushContexts;
             RenderPipelineManager.endCameraRendering += UpscalerFramework.FlushContexts;
@@ -542,6 +547,47 @@ namespace GoF2Remake
 
         static bool hdrStarted;      // the start's own switch is behind us (Unity starts in HDR, the option may want it off)
         static int hdrRequested = -1;   // the mode last asked of Unity (it switches a frame or more later), -1 none
+
+        /// <summary>Tracks settled display output changes, ignoring transitions still in progress.</summary>
+        public struct HdrOutputTracker
+        {
+            int lastState; // 0 = unknown, 1 = unavailable, 2 = SDR, 3 = HDR
+
+            public bool Changed(bool available, bool active, bool pending)
+            {
+                if (available && pending) return false;
+                int state = !available ? 1 : active ? 3 : 2;
+                if (state == lastState) return false;
+                lastState = state;
+                return true;
+            }
+        }
+
+        static HdrOutputTracker hdrOutputTracker;
+        static float nextHdrOutputCheck;
+        static bool hdrOutputCheckFailed;
+
+        // The display can become available or enter HDR after BeforeSceneLoad. Reapply the saved option when the actual
+        // output settles or changes, including after returning to the game, without repeating a failed switch every frame.
+        static void SyncHdrOutput(ScriptableRenderContext context, List<Camera> cameras)
+        {
+            if (!Application.isPlaying || Time.unscaledTime < nextHdrOutputCheck) return;
+            nextHdrOutputCheck = Time.unscaledTime + 1f;
+            try
+            {
+                var display = HDROutputSettings.main;
+                bool available = display != null && display.available;
+                bool pending = available && display.HDRModeChangeRequested;
+                if (!pending) hdrRequested = -1;
+                if (hdrOutputTracker.Changed(available, available && display.active, pending)) ApplyHdr();
+                hdrOutputCheckFailed = false;
+            }
+            catch (System.Exception e)
+            {
+                if (!hdrOutputCheckFailed) Debug.LogWarning("Could not check HDR output: " + e.Message);
+                hdrOutputCheckFailed = true;
+            }
+        }
 
         /// <summary>An HDR change waits for the next start: a frame generation hook holds the swap chain.</summary>
         public static bool HdrNeedsRestart => hdrStarted && (FrameGeneration.Bound || FrameGeneration.FsrRunning);

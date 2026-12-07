@@ -30,6 +30,48 @@ namespace GoF2Remake.Tests
             Settings.Reset(DataUiTestKit.SettingFloatKeys.Concat(Settings.LanguageKeys));
         }
 
+        [TestCase(SystemLanguage.English, "en")]
+        [TestCase(SystemLanguage.German, "de")]
+        [TestCase(SystemLanguage.French, "fr")]
+        [TestCase(SystemLanguage.Spanish, "es")]
+        [TestCase(SystemLanguage.Italian, "it")]
+        [TestCase(SystemLanguage.Dutch, "nl")]
+        [TestCase(SystemLanguage.Polish, "pl")]
+        [TestCase(SystemLanguage.Russian, "ru")]
+        [TestCase(SystemLanguage.Portuguese, "pt")]
+        [TestCase(SystemLanguage.Hindi, "hi")]
+        [TestCase(SystemLanguage.Korean, "ko")]
+        [TestCase(SystemLanguage.Japanese, "ja")]
+        [TestCase(SystemLanguage.Arabic, "ar")]
+        [TestCase(SystemLanguage.ChineseSimplified, "zh")]
+        [TestCase(SystemLanguage.ChineseTraditional, "zh")]
+        [TestCase(SystemLanguage.Unknown, "zh")]
+        public void SystemLanguageMatchesAvailableTranslations(SystemLanguage language, string expected)
+        {
+            Assert.AreEqual(expected, Settings.LanguageForSystem(language));
+        }
+
+        [Test]
+        public void LanguageDefaultsToSystemAndKeepsThePlayersChoice()
+        {
+            const string key = "gof2.language";
+            bool existed = PlayerPrefs.HasKey(key);
+            string original = PlayerPrefs.GetString(key);
+            try
+            {
+                PlayerPrefs.DeleteKey(key);
+                Assert.AreEqual(Settings.LanguageForSystem(Application.systemLanguage), Settings.Language);
+                Settings.Language = "fr";
+                Assert.AreEqual("fr", Settings.Language);
+            }
+            finally
+            {
+                if (existed) PlayerPrefs.SetString(key, original);
+                else PlayerPrefs.DeleteKey(key);
+                PlayerPrefs.Save();
+            }
+        }
+
         [Test]
         public void OriginalOptionDefaults()
         {

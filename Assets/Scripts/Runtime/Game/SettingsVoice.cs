@@ -230,10 +230,29 @@ namespace GoF2Remake.Data
         public static int SpeedrunPosition { get => Mathf.Clamp(Mathf.RoundToInt(Get("speedrunPosition", FpsTopLeft)), FpsTopLeft, FpsBottomRight); set => Set("speedrunPosition", Mathf.Clamp(value, FpsTopLeft, FpsBottomRight)); }
         /// <summary>Remake (desktop): the speedrun's start, splits and resets also sent to LiveSplit's TCP server (LiveSplitLink).</summary>
         public static bool SpeedrunLiveSplit { get => GetBool("speedrunLiveSplit", false); set => SetBool("speedrunLiveSplit", value); }
+        /// <summary>Use the device language until the player chooses a language; unsupported languages use Chinese.</summary>
+        public static string LanguageForSystem(SystemLanguage language) => language switch
+        {
+            SystemLanguage.English => "en",
+            SystemLanguage.German => "de",
+            SystemLanguage.French => "fr",
+            SystemLanguage.Spanish => "es",
+            SystemLanguage.Italian => "it",
+            SystemLanguage.Dutch => "nl",
+            SystemLanguage.Polish => "pl",
+            SystemLanguage.Russian => "ru",
+            SystemLanguage.Portuguese => "pt",
+            SystemLanguage.Hindi => "hi",
+            SystemLanguage.Korean => "ko",
+            SystemLanguage.Japanese => "ja",
+            SystemLanguage.Arabic => "ar",
+            _ => "zh",
+        };
+
         /// <summary>Language code of Localization/text_{code}.json.</summary>
         public static string Language
         {
-            get => PlayerPrefs.GetString(Prefix + "language", "en");
+            get => PlayerPrefs.GetString(Prefix + "language", LanguageForSystem(Application.systemLanguage));
             set { PlayerPrefs.SetString(Prefix + "language", value); PlayerPrefs.Save(); RaiseChanged(); }
         }
         /// <summary>Remake: the voice language apart from the text: "auto" = German voices with the German text (the
